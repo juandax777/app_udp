@@ -17,11 +17,14 @@ public class PrincipalCli extends JFrame {
     private final int PORT = 12345;
     private final String SERVER_IP = "127.0.0.1";
     private DatagramSocket canal;
+    private static int contadorClientes = 1;
+    private final int numeroCliente;
 
     /**
      * Creates new form Principal1
      */
     public PrincipalCli() {
+        this.numeroCliente = contadorClientes++;
         initComponents();
         this.btEnviar.setEnabled(true);
         this.mensajesTxt.setEditable(false);
@@ -32,39 +35,43 @@ public class PrincipalCli extends JFrame {
     // <editor-fold defaultstate="collapsed" desc="Generated Code">
     private void initComponents() {
 
-        this.setTitle("Cliente UDP - Chat");
+        this.setTitle("Cliente UDP #" + numeroCliente + " - Chat");
         jLabel1 = new JLabel();
         jScrollPane1 = new JScrollPane();
         mensajesTxt = new JTextArea();
         mensajeTxt = new JTextField();
         jLabel2 = new JLabel();
         btEnviar = new JButton();
+        btNuevoCliente = new JButton();
 
-        setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+        setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         getContentPane().setLayout(null);
 
         jLabel1.setFont(new java.awt.Font("Tahoma", 1, 14));
         jLabel1.setForeground(new java.awt.Color(204, 0, 0));
-        jLabel1.setText("CLIENTE UDP - CHAT");
+        jLabel1.setText("CLIENTE UDP #" + numeroCliente + " - CHAT");
         getContentPane().add(jLabel1);
-        jLabel1.setBounds(140, 10, 250, 17);
+        jLabel1.setBounds(120, 10, 280, 17);
 
-        mensajesTxt.setColumns(20);
-        mensajesTxt.setRows(5);
-
-        jScrollPane1.setViewportView(mensajesTxt);
-
-        getContentPane().add(jScrollPane1);
-        jScrollPane1.setBounds(30, 210, 410, 110);
-
-        mensajeTxt.setFont(new java.awt.Font("Verdana", 0, 14));
-        getContentPane().add(mensajeTxt);
-        mensajeTxt.setBounds(40, 120, 350, 30);
+        // Botón Nuevo Cliente
+        btNuevoCliente.setFont(new java.awt.Font("Verdana", 0, 12));
+        btNuevoCliente.setText("+ Nuevo Cliente");
+        btNuevoCliente.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btNuevoClienteActionPerformed(evt);
+            }
+        });
+        getContentPane().add(btNuevoCliente);
+        btNuevoCliente.setBounds(30, 40, 160, 30);
 
         jLabel2.setFont(new java.awt.Font("Verdana", 0, 14));
         jLabel2.setText("Mensaje:");
         getContentPane().add(jLabel2);
         jLabel2.setBounds(20, 90, 120, 30);
+
+        mensajeTxt.setFont(new java.awt.Font("Verdana", 0, 14));
+        getContentPane().add(mensajeTxt);
+        mensajeTxt.setBounds(40, 120, 350, 30);
 
         btEnviar.setFont(new java.awt.Font("Verdana", 0, 14));
         btEnviar.setText("Enviar");
@@ -76,7 +83,15 @@ public class PrincipalCli extends JFrame {
         getContentPane().add(btEnviar);
         btEnviar.setBounds(327, 160, 120, 27);
 
-        setSize(new java.awt.Dimension(491, 375));
+        mensajesTxt.setColumns(20);
+        mensajesTxt.setRows(5);
+
+        jScrollPane1.setViewportView(mensajesTxt);
+
+        getContentPane().add(jScrollPane1);
+        jScrollPane1.setBounds(30, 210, 410, 110);
+
+        setSize(new java.awt.Dimension(491, 380));
         setLocationRelativeTo(null);
     }// </editor-fold>
 
@@ -85,19 +100,33 @@ public class PrincipalCli extends JFrame {
     }
 
     /**
+     * Abre una nueva instancia del cliente
+     */
+    private void btNuevoClienteActionPerformed(java.awt.event.ActionEvent evt) {
+        java.awt.EventQueue.invokeLater(new Runnable() {
+            public void run() {
+                PrincipalCli nuevoCliente = new PrincipalCli();
+                nuevoCliente.setVisible(true);
+                // Desplazar la ventana para que no se solape con la actual
+                nuevoCliente.setLocation(
+                        getX() + 30,
+                        getY() + 30
+                );
+            }
+        });
+    }
+
+    /**
      * Conectar al servidor: crea el socket, se registra y lanza el hilo receptor
      */
     private void conectarAlServidor() {
         try {
-            // Crear un solo socket reutilizable (puerto aleatorio asignado por el SO)
             canal = new DatagramSocket();
-            mensajesTxt.append("Conectando al servidor " + SERVER_IP + ":" + PORT + "...\n");
+            mensajesTxt.append("Cliente #" + numeroCliente + " conectando al servidor...\n");
 
-            // Enviar mensaje de registro al servidor
             DatagramPacket registro = MiDatagrama.crearDataG(SERVER_IP, PORT, "__REGISTER__");
             canal.send(registro);
 
-            // Iniciar hilo receptor para escuchar mensajes del servidor
             iniciarHiloReceptor();
 
         } catch (SocketException ex) {
@@ -121,7 +150,6 @@ public class PrincipalCli extends JFrame {
                     canal.receive(paqueteRecibido);
                     String mensaje = new String(paqueteRecibido.getData(), 0, paqueteRecibido.getLength()).trim();
 
-                    // Actualizar el JTextArea en el hilo de Swing
                     SwingUtilities.invokeLater(() -> {
                         mensajesTxt.append(mensaje + "\n");
                     });
@@ -147,6 +175,7 @@ public class PrincipalCli extends JFrame {
 
     // Variables declaration - do not modify
     private JButton btEnviar;
+    private JButton btNuevoCliente;
     private JLabel jLabel1;
     private JLabel jLabel2;
     private JScrollPane jScrollPane1;
@@ -161,9 +190,11 @@ public class PrincipalCli extends JFrame {
             return;
         }
         try {
-            DatagramPacket mensajeDG = MiDatagrama.crearDataG(SERVER_IP, PORT, mensaje);
+            // Enviar con identificador del cliente
+            String mensajeConId = "[Cliente#" + numeroCliente + "] " + mensaje;
+            DatagramPacket mensajeDG = MiDatagrama.crearDataG(SERVER_IP, PORT, mensajeConId);
             canal.send(mensajeDG);
-            mensajeTxt.setText(""); // Limpiar campo de texto después de enviar
+            mensajeTxt.setText("");
         } catch (IOException ex) {
             Logger.getLogger(PrincipalCli.class.getName()).log(Level.SEVERE, null, ex);
             mensajesTxt.append("Error al enviar mensaje.\n");
